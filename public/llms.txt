@@ -1,0 +1,15 @@
+# Tools-X Bangla
+
+> সহজ বাংলায় AI টুলস, ফ্রি PDF গাইড, ধাপে ধাপে টিউটোরিয়াল, সাইবার সিকিউরিটি এবং মোবাইল-বান্ধব প্র্যাকটিক্যাল কোর্স — নির্মাতা: Tausif Ahmed (@toolsxbangla).
+
+Tools-X Bangla is a Bengali-first AI tools, cybersecurity, and practical technology education hub designed for non-tech learners in Bangladesh and Bengali speakers worldwide.
+
+## Key Sections
+- [Home](https://toolsxbangla.com/): Overview of free AI guides, cybersecurity tutorials, and courses in Bangla.
+- [Resource Library](https://toolsxbangla.com/resources): Free downloadable PDFs, prompt packs, and curated AI/tech tool directories (no login wall for free resources).
+- [Tutorials](https://toolsxbangla.com/tutorials): Step-by-step Bengali guides on ChatGPT, Gemini OCR, phone security, and AI voiceovers.
+- [Video Library](https://toolsxbangla.com/videos): Curated YouTube, Facebook, TikTok, and Instagram tutorials organized by topic.
+- [Courses](https://toolsxbangla.com/courses): Practical Bengali courses including AI Mastercourse, Cyber Security Basics, and Mobile Content Creation (bKash/Nagad/Rocket checkout).
+- [Links Hub](https://toolsxbangla.com/links): Official social channels and quick tool links.
+- [About & Founder](https://toolsxbangla.com/about): Mission and story of founder Tausif Ahmed.
+- [Contact](https://toolsxbangla.com/contact): Direct message form for questions and guide requests.

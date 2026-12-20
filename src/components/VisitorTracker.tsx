@@ -12,6 +12,16 @@ export function VisitorTracker() {
     if (lastTracked.current === pathname) return;
     lastTracked.current = pathname;
 
+    // Track once per browser session to stay within Vercel Free Plan limits
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('tx_session_tracked')) {
+        return;
+      }
+      sessionStorage.setItem('tx_session_tracked', '1');
+    } catch {
+      // ignore storage errors in private mode
+    }
+
     const payload = JSON.stringify({
       path: pathname,
       referrer: typeof document !== 'undefined' ? document.referrer : '',
