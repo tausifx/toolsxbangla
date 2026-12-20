@@ -172,15 +172,34 @@ export function PaidAccessBox({
           showToast('লগইন সফল হয়েছে!');
         }
       } else {
-        const { error } = await supabase.auth.signUp({
+        const emailRedirectTo =
+          typeof window !== 'undefined' ? window.location.href : undefined;
+        const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
+          options: { emailRedirectTo },
         });
         if (error) {
-          setAuthError(error.message);
-        } else {
+          const msg = error.message.toLowerCase();
+          if (msg.includes('already registered') || msg.includes('already exists')) {
+            setAuthError('এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা হয়েছে। লগইন করুন।');
+            setAuthMode('login');
+          } else if (msg.includes('rate limit') || msg.includes('sending confirmation')) {
+            setAuthError(
+              'ইমেইল ভেরিফিকেশন পাঠাতে সমস্যা হচ্ছে (Supabase ইমেইল সীমা)। অনুগ্রহ করে একটু পর চেষ্টা করুন।'
+            );
+          } else {
+            setAuthError(error.message);
+          }
+        } else if (data.session) {
           await refreshData();
           showToast('অ্যাকাউন্ট তৈরি হয়েছে! এখন পেমেন্ট তথ্য জমা দিন।');
+        } else {
+          setAuthMode('login');
+          setAuthNotice(
+            'অ্যাকাউন্ট তৈরি হয়েছে! আপনার ইমেইলে (ইনবক্স বা স্প্যাম ফোল্ডারে) পাঠানো ভেরিফিকেশন লিংকটি ক্লিক করে লগইন করুন।'
+          );
+          showToast('ভেরিফিকেশন ইমেইল পাঠানো হয়েছে!');
         }
       }
     } finally {
