@@ -285,12 +285,22 @@ export default function AdminStudioPage() {
 
     try {
       if (adminForgot) {
+        const cleanEmail = email.trim();
+        const { getEmailCooldownRemaining, markEmailSent, formatAuthError } = await import(
+          '@/lib/authHelpers'
+        );
+        const waitSec = getEmailCooldownRemaining('forgot', cleanEmail);
+        if (waitSec > 0) {
+          setAuthError(`অনুগ্রহ করে ${waitSec} সেকেন্ড পর আবার চেষ্টা করুন।`);
+          return;
+        }
         const redirectTo =
           typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
         if (error) {
-          setAuthError('পাসওয়ার্ড রিসেট ইমেইল পাঠানো যায়নি।');
+          setAuthError(formatAuthError(error, 'forgot').message);
         } else {
+          markEmailSent('forgot', cleanEmail);
           setAdminResetNotice('পাসওয়ার্ড রিসেট লিংক ইমেইলে পাঠানো হয়েছে।');
         }
         return;
@@ -1614,10 +1624,29 @@ export default function AdminStudioPage() {
               />
             </label>
 
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm">বিস্তারিত কনটেন্ট (Markdown)</span>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-label text-label-sm">বিস্তারিত কনটেন্ট (Markdown)</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const snippet =
+                      '\n[prompt]\nএখানে আপনার কপি করার জন্য প্রম্পট লিখুন।\n[/prompt]\n';
+                    setEditingItem({
+                      ...editingItem,
+                      item: {
+                        ...editingItem.item,
+                        content: `${editingItem.item.content || ''}${snippet}`,
+                      },
+                    });
+                  }}
+                  className="font-label text-label-sm text-accent-text dark:text-brand-orange hover:underline"
+                >
+                  + প্রম্পট বক্স যোগ করুন
+                </button>
+              </div>
               <textarea
-                rows={5}
+                rows={6}
                 value={editingItem.item.content}
                 onChange={(e) =>
                   setEditingItem({
@@ -1625,8 +1654,33 @@ export default function AdminStudioPage() {
                     item: { ...editingItem.item, content: e.target.value },
                   })
                 }
+                placeholder="## ধাপসমূহ&#10;প্রথমে ChatGPT-তে যান...&#10;[prompt]&#10;List out all my features that makes me recognisable.&#10;[/prompt]"
                 className="rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline px-4 py-2.5 font-mono text-mono-sm"
               />
+              <span className="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                টিপস: যেকোনো প্রম্পট <code className="font-mono">[prompt]...[/prompt]</code> অথবা <code className="font-mono">“...”</code> এর মধ্যে লিখলে রিসোর্স পেজে অটোমেটিক <strong>কপি (Copy)</strong> বাটনসহ প্রম্পট কার্ড তৈরি হবে।
+              </span>
+            </div>
+
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm">
+                ভিডিও টিউটোরিয়াল লিংক (ঐচ্ছিক — YouTube / Facebook / TikTok / Instagram)
+              </span>
+              <input
+                type="url"
+                value={editingItem.item.videoUrl || ''}
+                onChange={(e) =>
+                  setEditingItem({
+                    ...editingItem,
+                    item: { ...editingItem.item, videoUrl: e.target.value },
+                  })
+                }
+                placeholder="https://youtube.com/watch?v=... বা https://facebook.com/..."
+                className="rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline px-4 py-2 font-mono text-mono-sm"
+              />
+              <span className="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                লিংক দিলে রিসোর্স পেজে ভিডিও টিউটোরিয়াল দেখার বাটন দেখাবে; ফাঁকা রাখলে দেখাবে না।
+              </span>
             </label>
 
             <div className="grid sm:grid-cols-2 gap-gutter-md">

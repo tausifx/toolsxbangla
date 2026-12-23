@@ -161,7 +161,7 @@ Return ONLY a valid JSON object with these exact keys:
   "coverSub": "Short 1-line Bengali subtitle for the cover card",
   "desc": "Clear 1-2 sentence Bengali summary",
   "tags": "comma, separated, lowercase, keywords",
-  "content": "Clean Bengali Markdown guide using ## headings (e.g. ## শুরু করার আগে, ## কীভাবে ব্যবহার করবেন, ## টিপস), - bullet points, and 1. numbered steps. DO NOT wrap everything in raw **asterisks**.",
+  "content": "Clean Bengali Markdown guide using ## headings (e.g. ## শুরু করার আগে, ## কীভাবে ব্যবহার করবেন, ## টিপস), - bullet points, and 1. numbered steps. Whenever there is an AI prompt or text for the user to copy, wrap it inside [prompt]...[/prompt] blocks on its own lines. DO NOT wrap everything in raw **asterisks**.",
   "links": [
     {
       "label": "Clean Tool/Website Name (e.g. Cleanup.pictures, NotebookLM)",

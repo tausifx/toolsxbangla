@@ -12,9 +12,11 @@ import {
   Lock,
   LogOut,
   Mail,
+  Phone,
   Tag,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { formatAuthError, getEmailCooldownRemaining, markEmailSent } from '@/lib/authHelpers';
 import { useStore } from '@/lib/store';
 import { bn, fmt } from '@/lib/seed-data';
 import { PromoCode } from '@/lib/types';
@@ -58,6 +60,7 @@ export function PaidAccessBox({
 
   const [authMode, setAuthMode] = useState<'login' | 'signup' | 'forgot'>('login');
   const [email, setEmail] = useState('');
+  const [signupPhone, setSignupPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
@@ -138,14 +141,20 @@ export function PaidAccessBox({
     setAuthNotice('');
 
     if (authMode === 'forgot') {
+      const waitSec = getEmailCooldownRemaining('forgot', cleanEmail);
+      if (waitSec > 0) {
+        setAuthError(`অনুগ্রহ করে ${waitSec} সেকেন্ড পর আবার রিসেট লিংক পাঠান।`);
+        return;
+      }
       setAuthBusy(true);
       try {
         const redirectTo =
           typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
         const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
         if (error) {
-          setAuthError('পাসওয়ার্ড রিসেট ইমেইল পাঠানো যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+          setAuthError(formatAuthError(error, 'forgot').message);
         } else {
+          markEmailSent('forgot', cleanEmail);
           setAuthNotice('আপনার ইমেইলে পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে! ইনবক্স বা স্প্যাম চেক করুন।');
         }
       } finally {
@@ -166,40 +175,36 @@ export function PaidAccessBox({
           password,
         });
         if (error) {
-          setAuthError('ইমেইল বা পাসওয়ার্ড সঠিক নয়।');
+          setAuthError(formatAuthError(error, 'login').message);
         } else {
           await refreshData();
           showToast('লগইন সফল হয়েছে!');
         }
       } else {
-        const emailRedirectTo =
-          typeof window !== 'undefined' ? window.location.href : undefined;
+        const cleanPhone = signupPhone.trim();
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
-          options: { emailRedirectTo },
+          options: {
+            ...(cleanPhone ? { data: { phone: cleanPhone } } : {}),
+          },
         });
         if (error) {
-          const msg = error.message.toLowerCase();
-          if (msg.includes('already registered') || msg.includes('already exists')) {
-            setAuthError('এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা হয়েছে। লগইন করুন।');
-            setAuthMode('login');
-          } else if (msg.includes('rate limit') || msg.includes('sending confirmation')) {
-            setAuthError(
-              'ইমেইল ভেরিফিকেশন পাঠাতে সমস্যা হচ্ছে (Supabase ইমেইল সীমা)। অনুগ্রহ করে একটু পর চেষ্টা করুন।'
-            );
-          } else {
-            setAuthError(error.message);
-          }
+          const mapped = formatAuthError(error, 'signup');
+          setAuthError(mapped.message);
+          if (mapped.switchToLogin) setAuthMode('login');
+        } else if (data.user && data.user.identities && data.user.identities.length === 0) {
+          setAuthError('এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা হয়েছে। লগইন করুন।');
+          setAuthMode('login');
         } else if (data.session) {
           await refreshData();
           showToast('অ্যাকাউন্ট তৈরি হয়েছে! এখন পেমেন্ট তথ্য জমা দিন।');
         } else {
           setAuthMode('login');
           setAuthNotice(
-            'অ্যাকাউন্ট তৈরি হয়েছে! আপনার ইমেইলে (ইনবক্স বা স্প্যাম ফোল্ডারে) পাঠানো ভেরিফিকেশন লিংকটি ক্লিক করে লগইন করুন।'
+            'অ্যাকাউন্ট তৈরি হয়েছে! এখন আপনার ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।'
           );
-          showToast('ভেরিফিকেশন ইমেইল পাঠানো হয়েছে!');
+          showToast('অ্যাকাউন্ট তৈরি হয়েছে!');
         }
       }
     } finally {
@@ -320,6 +325,19 @@ export function PaidAccessBox({
             />
           </div>
 
+          {authMode === 'signup' && (
+            <div className="flex items-center gap-2 rounded-DEFAULT bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline px-3.5 py-2.5 focus-within:border-brand-orange">
+              <Phone className="w-4 h-4 text-light-on-surface-variant shrink-0" />
+              <input
+                type="tel"
+                value={signupPhone}
+                onChange={(e) => setSignupPhone(e.target.value)}
+                placeholder="ফোন নম্বর (ঐচ্ছিক, যেমন: 017XXXXXXXX)"
+                className="w-full bg-transparent border-0 p-0 font-body text-body-md focus:ring-0 outline-none"
+              />
+            </div>
+          )}
+
           {authMode !== 'forgot' && (
             <div className="flex items-center gap-2 rounded-DEFAULT bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline px-3.5 py-2.5 focus-within:border-brand-orange">
               <Lock className="w-4 h-4 text-light-on-surface-variant shrink-0" />
@@ -372,6 +390,19 @@ export function PaidAccessBox({
               ? 'অ্যাকাউন্ট নেই? নতুন অ্যাকাউন্ট খুলুন'
               : 'লগইন পেজে ফিরে যান'}
           </button>
+          {authMode === 'signup' && (
+            <div className="flex items-center gap-2 rounded-DEFAULT bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline px-3.5 py-2.5 focus-within:border-brand-orange">
+              <Phone className="w-4 h-4 text-light-on-surface-variant shrink-0" />
+              <input
+                type="tel"
+                value={signupPhone}
+                onChange={(e) => setSignupPhone(e.target.value)}
+                placeholder="ফোন নম্বর (ঐচ্ছিক, যেমন: 017XXXXXXXX)"
+                className="w-full bg-transparent border-0 p-0 font-body text-body-md focus:ring-0 outline-none"
+              />
+            </div>
+          )}
+
           {authMode !== 'forgot' && (
             <button
               type="button"

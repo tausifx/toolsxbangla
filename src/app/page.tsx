@@ -21,8 +21,16 @@ import { fmt, fmtCompact } from '@/lib/seed-data';
 export default function HomePage() {
   const { items, videos, lang } = useStore();
 
-  const featuredResources = items.resources.filter((r) => r.published).slice(0, 4);
-  const featuredCourses = items.courses.filter((c) => c.published).slice(0, 2);
+  const publishedResources = items.resources.filter((r) => r.published);
+  const featuredResources = [
+    ...publishedResources.filter((r) => r.featured),
+    ...publishedResources.filter((r) => !r.featured),
+  ].slice(0, 4);
+  const publishedCourses = items.courses.filter((c) => c.published);
+  const featuredCourses = [
+    ...publishedCourses.filter((c) => c.featured),
+    ...publishedCourses.filter((c) => !c.featured),
+  ].slice(0, 2);
   const totalDownloads = items.resources.reduce((acc, r) => acc + r.downloads, 0) + 1000;
   const totalGuidesAndVideos =
     items.resources.length + items.tutorials.length + videos.length + 28;
@@ -221,35 +229,37 @@ export default function HomePage() {
         </section>
 
         {/* Curated Resources Section */}
-        <section className="max-w-7xl mx-auto px-page-margin py-section-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
-          <MotionReveal>
-            <div className="flex flex-wrap items-end justify-between gap-gutter-md mb-gutter-xl">
-              <div>
-                <span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  রিসোর্স লাইব্রেরি
-                </span>
-                <h2 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface mt-1">
-                  বাছাই করা <span className="text-accent-text dark:text-brand-orange">ফ্রি রিসোর্স</span>
-                </h2>
+        {featuredResources.length > 0 && (
+          <section className="max-w-7xl mx-auto px-page-margin py-section-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <MotionReveal>
+              <div className="flex flex-wrap items-end justify-between gap-gutter-md mb-gutter-xl">
+                <div>
+                  <span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    রিসোর্স লাইব্রেরি
+                  </span>
+                  <h2 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface mt-1">
+                    বাছাই করা <span className="text-accent-text dark:text-brand-orange">ফ্রি রিসোর্স</span>
+                  </h2>
+                </div>
+                <Link
+                  href="/resources"
+                  className="btn-press inline-flex items-center gap-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline px-5 py-2.5 font-label text-label-md hover:border-light-primary dark:hover:border-dark-primary transition-colors"
+                >
+                  <span className="text-label-md">সব রিসোর্স</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </Link>
               </div>
-              <Link
-                href="/resources"
-                className="btn-press inline-flex items-center gap-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline px-5 py-2.5 font-label text-label-md hover:border-light-primary dark:hover:border-dark-primary transition-colors"
-              >
-                <span className="text-label-md">সব রিসোর্স</span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
-              </Link>
-            </div>
-          </MotionReveal>
+            </MotionReveal>
 
-          <MotionStagger className="grid sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
-            {featuredResources.map((item) => (
-              <MotionStaggerItem key={item.id} className="h-full">
-                <ResourceCard item={item} badgeLabel="ফ্রি PDF" />
-              </MotionStaggerItem>
-            ))}
-          </MotionStagger>
-        </section>
+            <MotionStagger className="grid sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+              {featuredResources.map((item) => (
+                <MotionStaggerItem key={item.id} className="h-full">
+                  <ResourceCard item={item} badgeLabel="ফ্রি PDF" />
+                </MotionStaggerItem>
+              ))}
+            </MotionStagger>
+          </section>
+        )}
 
         {/* Courses & Founder Highlight Band */}
         <section className="max-w-7xl mx-auto px-page-margin py-section-sm border-t border-light-outline-variant dark:border-dark-outline-variant">

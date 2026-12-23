@@ -7,7 +7,9 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   FileDown,
   GraduationCap,
@@ -15,6 +17,7 @@ import {
   PlayCircle,
   Send,
   Share2,
+  Sparkles,
   ThumbsUp,
 } from 'lucide-react';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -80,38 +83,178 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
   });
 }
 
-function parseContentBlocks(content: string) {
+type ContentEntry =
+  | { type: 'bullet'; text: string }
+  | { type: 'numbered'; text: string; index: number }
+  | { type: 'prompt'; text: string };
+
+interface ContentSection {
+  heading: string;
+  entries: ContentEntry[];
+}
+
+function extractStandalonePrompt(line: string, afterPromptIntro = false): string | null {
+  const stripped = line
+    .replace(/^(?:[-*]|\d+\.)\s+/, '')
+    .replace(/^(?:prompt|প্রম্পট)\s*[:：]\s*/i, '')
+    .trim();
+
+  // Match curly quotes, straight quotes, or single-line backticks
+  const quoted = stripped.match(/^[“"'`](.+)[”"'`]$/);
+  if (quoted && quoted[1].trim().length >= 8) {
+    return quoted[1].trim();
+  }
+
+  // If the previous line explicitly introduced a prompt (e.g. "নিচের Prompt লিখুন:"),
+  // treat a standalone non-heading line (even without quotes) as a prompt.
+  if (afterPromptIntro && stripped.length >= 8 && !stripped.startsWith('## ')) {
+    return stripped.replace(/^\*\*(.+)\*\*$/, '$1').trim();
+  }
+
+  return null;
+}
+
+function isPromptIntroLine(line: string): boolean {
+  return /(?:prompt|প্রম্পট).{0,20}[:：]\s*$/i.test(line.trim());
+}
+
+function parseContentBlocks(content: string): ContentSection[] {
   const lines = content.split('\n');
-  const sections: { heading: string; bullets: string[]; numbered: string[] }[] = [];
-  let current: { heading: string; bullets: string[]; numbered: string[] } | null = null;
+  const sections: ContentSection[] = [];
+  let current: ContentSection | null = null;
+  let numberedCounter = 0;
+  let inPromptBlock = false;
+  let promptBuffer: string[] = [];
+  let prevWasPromptIntro = false;
+
+  const ensureSection = (fallbackHeading = 'বিবরণ') => {
+    if (!current) {
+      current = { heading: fallbackHeading, entries: [] };
+      sections.push(current);
+      numberedCounter = 0;
+    }
+    return current;
+  };
 
   for (const raw of lines) {
     const line = raw.trim();
+
+    if (inPromptBlock) {
+      if (line === '[/prompt]' || line === '```') {
+        const text = promptBuffer.join('\n').trim();
+        if (text) {
+          ensureSection().entries.push({ type: 'prompt', text });
+        }
+        inPromptBlock = false;
+        promptBuffer = [];
+      } else {
+        promptBuffer.push(raw.trimEnd());
+      }
+      continue;
+    }
+
     if (!line) continue;
+
+    if (line === '[prompt]' || line.toLowerCase() === '```prompt') {
+      inPromptBlock = true;
+      promptBuffer = [];
+      continue;
+    }
+
+    const inlinePromptTag = line.match(/^\[prompt\](.+)\[\/prompt\]$/i);
+    if (inlinePromptTag) {
+      ensureSection().entries.push({ type: 'prompt', text: inlinePromptTag[1].trim() });
+      continue;
+    }
+
     if (line.startsWith('## ')) {
-      current = { heading: line.slice(3), bullets: [], numbered: [] };
+      current = { heading: line.slice(3), entries: [] };
       sections.push(current);
-    } else if (line.startsWith('- ')) {
-      if (!current) {
-        current = { heading: 'বিবরণ', bullets: [], numbered: [] };
-        sections.push(current);
-      }
-      current.bullets.push(line.slice(2));
+      numberedCounter = 0;
+      prevWasPromptIntro = false;
+      continue;
+    }
+
+    const standalonePrompt = extractStandalonePrompt(line, prevWasPromptIntro);
+    if (standalonePrompt) {
+      ensureSection().entries.push({ type: 'prompt', text: standalonePrompt });
+      prevWasPromptIntro = false;
+      continue;
+    }
+
+    prevWasPromptIntro = isPromptIntroLine(line);
+
+    if (line.startsWith('- ')) {
+      ensureSection().entries.push({ type: 'bullet', text: line.slice(2) });
     } else if (/^\d+\.\s+/.test(line)) {
-      if (!current) {
-        current = { heading: 'ধাপে ধাপে নির্দেশনা', bullets: [], numbered: [] };
-        sections.push(current);
-      }
-      current.numbered.push(line.replace(/^\d+\.\s+/, ''));
+      const sec = ensureSection('ধাপে ধাপে নির্দেশনা');
+      numberedCounter += 1;
+      sec.entries.push({
+        type: 'numbered',
+        text: line.replace(/^\d+\.\s+/, ''),
+        index: numberedCounter,
+      });
     } else {
-      if (!current) {
-        current = { heading: 'বিবরণ', bullets: [], numbered: [] };
-        sections.push(current);
-      }
-      current.bullets.push(line);
+      ensureSection().entries.push({ type: 'bullet', text: line });
     }
   }
+
+  if (inPromptBlock && promptBuffer.length > 0) {
+    const text = promptBuffer.join('\n').trim();
+    if (text) ensureSection().entries.push({ type: 'prompt', text });
+  }
+
   return sections;
+}
+
+function PromptCopyCard({
+  promptText,
+  onCopied,
+}: {
+  promptText: string;
+  onCopied: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyPrompt = () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(promptText);
+      setCopied(true);
+      onCopied();
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  return (
+    <div className="my-2 rounded-xl border border-brand-orange/35 bg-light-surface-container-low dark:bg-dark-surface-container-low overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 bg-brand-orange/10">
+        <span className="inline-flex items-center gap-1.5 font-label text-label-sm text-accent-text dark:text-brand-orange">
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span>প্রম্পট (Prompt)</span>
+        </span>
+        <button
+          type="button"
+          onClick={handleCopyPrompt}
+          className="btn-press inline-flex items-center gap-1.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline hover:border-brand-orange px-3 py-1 font-label text-label-sm text-light-on-surface dark:text-dark-on-surface transition-colors"
+        >
+          {copied ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-success shrink-0" />
+              <span className="text-success">কপি হয়েছে!</span>
+            </>
+          ) : (
+            <>
+              <Copy className="w-3.5 h-3.5 shrink-0" />
+              <span>কপি করুন</span>
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="px-4 py-3 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface whitespace-pre-wrap break-words leading-relaxed">
+        {promptText}
+      </pre>
+    </div>
+  );
 }
 
 export default function ResourceDetailPage() {
@@ -119,6 +262,7 @@ export default function ResourceDetailPage() {
   const slug = params?.slug || '';
   const {
     items,
+    loading,
     comments,
     userEnrollments,
     unlockedIds,
@@ -173,6 +317,17 @@ export default function ResourceDetailPage() {
   );
 
   if (!item) {
+    if (loading) {
+      return (
+        <>
+          <SiteHeader />
+          <main className="flex-1 max-w-6xl w-full mx-auto px-page-margin py-section-lg flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full border-2 border-brand-orange border-t-transparent animate-spin" />
+          </main>
+          <SiteFooter />
+        </>
+      );
+    }
     return (
       <>
         <SiteHeader />
@@ -289,32 +444,45 @@ export default function ResourceDetailPage() {
               </div>
 
               {blocks.map((sec, idx) => (
-                <div key={idx}>
-                  <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface mb-3">
+                <div key={idx} className="flex flex-col gap-3">
+                  <h3 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
                     {sec.heading.replace(/\*\*/g, '')}
                   </h3>
-                  {sec.bullets.length > 0 && (
-                    <ul className="space-y-2.5 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {sec.bullets.map((b, bi) => (
-                        <li key={bi} className="flex items-start gap-2.5">
+                  <div className="flex flex-col gap-2.5">
+                    {sec.entries.map((entry, ei) => {
+                      if (entry.type === 'prompt') {
+                        return (
+                          <PromptCopyCard
+                            key={ei}
+                            promptText={entry.text}
+                            onCopied={() => showToast('প্রম্পট কপি হয়েছে!')}
+                          />
+                        );
+                      }
+                      if (entry.type === 'numbered') {
+                        return (
+                          <div
+                            key={ei}
+                            className="flex items-start gap-3 font-body text-body-md text-light-on-surface dark:text-dark-on-surface"
+                          >
+                            <span className="w-7 h-7 rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-md flex items-center justify-center shrink-0">
+                              {bn(entry.index)}
+                            </span>
+                            <span className="pt-0.5">{renderInlineMarkdown(entry.text)}</span>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div
+                          key={ei}
+                          className="flex items-start gap-2.5 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                        >
                           <CheckCircle2 className="w-4 h-4 shrink-0 text-accent-text dark:text-brand-orange mt-1" />
-                          <span>{renderInlineMarkdown(b)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {sec.numbered.length > 0 && (
-                    <ol className="space-y-3 font-body text-body-md text-light-on-surface dark:text-dark-on-surface mt-2">
-                      {sec.numbered.map((n, ni) => (
-                        <li key={ni} className="flex items-start gap-3">
-                          <span className="w-7 h-7 rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-md flex items-center justify-center shrink-0">
-                            {bn(ni + 1)}
-                          </span>
-                          <span className="pt-0.5">{renderInlineMarkdown(n)}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
+                          <span>{renderInlineMarkdown(entry.text)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               ))}
             </section>
@@ -588,19 +756,27 @@ export default function ResourceDetailPage() {
                 )
               )}
 
-              <a
-                href={
-                  item.youtubeVideoUrl ||
-                  item.facebookVideoUrl ||
-                  (item.videoUrl?.startsWith('http') ? item.videoUrl : 'https://www.youtube.com')
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-press w-full inline-flex items-center justify-center gap-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline px-gutter-lg py-3 font-label hover:border-light-primary dark:hover:border-dark-primary"
-              >
-                <PlayCircle className="w-5 h-5 shrink-0 text-accent-text dark:text-brand-orange" />
-                <span className="text-label-lg">ভিডিও টিউটোরিয়াল দেখুন</span>
-              </a>
+              {(item.videoUrl?.startsWith('http') ||
+                item.youtubeVideoUrl ||
+                item.facebookVideoUrl ||
+                item.instagramVideoUrl ||
+                item.tiktokVideoUrl) && (
+                <a
+                  href={
+                    (item.videoUrl?.startsWith('http') ? item.videoUrl : '') ||
+                    item.youtubeVideoUrl ||
+                    item.facebookVideoUrl ||
+                    item.instagramVideoUrl ||
+                    item.tiktokVideoUrl
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-press w-full inline-flex items-center justify-center gap-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline px-gutter-lg py-3 font-label hover:border-brand-orange transition-colors"
+                >
+                  <PlayCircle className="w-5 h-5 shrink-0 text-accent-text dark:text-brand-orange" />
+                  <span className="text-label-lg">ভিডিও টিউটোরিয়াল দেখুন</span>
+                </a>
+              )}
 
               <div className="flex items-center justify-between pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant">
                 <button

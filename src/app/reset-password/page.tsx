@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { formatAuthError } from '@/lib/authHelpers';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 
@@ -14,6 +15,36 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!supabase || typeof window === 'undefined') {
+      setReady(true);
+      return;
+    }
+    let mounted = true;
+    const initRecovery = async () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('code');
+        const tokenHash = params.get('token_hash');
+        const type = params.get('type');
+        if (code) {
+          await supabase!.auth.exchangeCodeForSession(code);
+        } else if (tokenHash && type === 'recovery') {
+          await supabase!.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+        }
+      } catch {
+        // handled on submit if session is missing
+      } finally {
+        if (mounted) setReady(true);
+      }
+    };
+    initRecovery();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +62,7 @@ export default function ResetPasswordPage() {
     try {
       const { error: err } = await supabase.auth.updateUser({ password });
       if (err) {
-        setError('রিসেট লিংকের মেয়াদ শেষ হয়েছে বা অনুমোদিত নয়। আবার চেষ্টা করুন।');
+        setError(formatAuthError(err, 'reset').message);
       } else {
         setDone(true);
       }
@@ -110,7 +141,7 @@ export default function ResetPasswordPage() {
 
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || !ready}
                 className="btn-press w-full rounded-full bg-brand-orange text-on-brand-orange py-3.5 font-label text-label-lg hover:opacity-90 disabled:opacity-60"
               >
                 {busy ? 'আপডেট হচ্ছে…' : 'পাসওয়ার্ড সেভ করুন'}
